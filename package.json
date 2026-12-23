@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "description": "QQ-style screenshot tool for macOS, Windows and Linux",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "scripts": {
     "dev": "vite --port 1420 --strictPort",

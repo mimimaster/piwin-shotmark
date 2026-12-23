@@ -108,4 +108,4 @@ account. Behaviour changes land here first only if piwin adopts them back.
 
 ## License
 
-MIT. See `LICENSE`.
+MITNC-1.0 (MIT + NO CLAUDE License). See `LICENSE`.
