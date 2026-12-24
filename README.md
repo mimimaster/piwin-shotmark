@@ -6,7 +6,11 @@
 
 [![ci](https://github.com/mimimaster/sniply/actions/workflows/ci.yml/badge.svg)](https://github.com/mimimaster/sniply/actions/workflows/ci.yml)
 
-轻量、极速的 QQ 风格桌面截图与标注工具（基于 **Rust + CPUI** 原生重构）。按下快捷键即刻冻结屏幕、拖拽框选、就地标注，完成后直接写入系统剪贴板或贴图置顶到桌面。
+基于Rust和CPUI开发的轻量、极速的 QQ 风格桌面截图与标注工具
+
+功能少，极致简单，涵盖平时常用的几个功能，截图、标注、pin等
+
+适合不需要常驻QQ、企业微信等IM软件的用户，极轻，几乎无负担；
 
 纯本地运行、系统托盘常驻：无主窗口、无账号体系、无任何联网请求。
 
@@ -99,7 +103,12 @@ scripts/
   build-native-macos.sh     macOS 原生打包脚本
   build-native-windows.ps1  Windows 便携 zip 打包脚本
 ```
+## AI手搓，暂未宣传，有缘自行提BUG
 
+## 友情链接
+使用了 https://github.com/DEEIX-AI/cpui 
+十分适合本场景
+https://linux.do/latest
 ## License
 
 MITNC-1.0 (MIT + NO CLAUDE License). See [LICENSE](LICENSE).
