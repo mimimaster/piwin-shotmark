@@ -434,7 +434,7 @@ impl OverlayEditorState {
                 if input.submitted() {
                     submit_text = true;
                 }
-                if ui.key_pressed(Key::Escape) {
+                if input.secondary_clicked() || ui.key_pressed(Key::Escape) {
                     discard_text = true;
                 }
             });

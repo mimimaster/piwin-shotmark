@@ -179,7 +179,7 @@ fn overlay_right_click_cancels_in_three_step_order() {
     ctx.frame(&mut target, &mut app);
 
     // 1st right-click discards text draft
-    ctx.input.pointer = Some((100.0, 100.0));
+    ctx.input.pointer = Some((150.0, 150.0));
     ctx.input.secondary = true;
     ctx.frame(&mut target, &mut app);
     assert!(app.editor.text_draft.is_none());
@@ -187,14 +187,14 @@ fn overlay_right_click_cancels_in_three_step_order() {
     assert!(app.actions.is_empty());
 
     // 2nd right-click clears selection back to step 1
-    ctx.input.pointer = Some((100.0, 100.0));
+    ctx.input.pointer = Some((150.0, 150.0));
     ctx.input.secondary = true;
     ctx.frame(&mut target, &mut app);
     assert!(app.editor.selection.is_none());
     assert!(app.actions.is_empty());
 
     // 3rd right-click cancels session
-    ctx.input.pointer = Some((100.0, 100.0));
+    ctx.input.pointer = Some((150.0, 150.0));
     ctx.input.secondary = true;
     ctx.frame(&mut target, &mut app);
     assert!(matches!(app.actions.last(), Some(OverlayUiAction::Cancel)));
