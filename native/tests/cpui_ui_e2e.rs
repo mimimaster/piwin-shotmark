@@ -130,6 +130,21 @@ fn overlay_end_to_end_select_annotate_text_undo_and_finish() {
     ctx.input.push_shortcut(Shortcut::new('r'));
     ctx.frame(&mut target, &mut app);
     assert_eq!(app.editor.tool, Some(AnnotationTool::Text));
+    assert!(ctx.theme().is_dark());
+    let snap = target.snapshot();
+    let has_red_glyph_in_box = (245..285usize).any(|y| {
+        (158..280usize).any(|x| {
+            let px = snap.pixels[y * snap.width as usize + x];
+            let r = (px >> 16) & 0xff;
+            let g = (px >> 8) & 0xff;
+            let b = px & 0xff;
+            r > 180 && g < 100 && b < 100
+        })
+    });
+    assert!(
+        has_red_glyph_in_box,
+        "text input must render visible annotation-colored glyphs in dark theme"
+    );
 
     // Commit text with Enter
     ctx.input.push_key(Key::Enter);

@@ -3,8 +3,7 @@
 //! call `draw_annotation_shapes_on_frame` so geometry, colors, halo, and typography match.
 
 use cpui_render::{
-    Color, Direction, FillRule, Font, FontWeight, Frame, LineCap, LineJoin, Path, Rect, Renderer,
-    StrokeStyle,
+    Color, Direction, FillRule, Font, Frame, LineCap, LineJoin, Path, Rect, Renderer, StrokeStyle,
 };
 
 use crate::editor::geometry::{handle_point, SelectionHandle};
@@ -107,26 +106,11 @@ pub fn draw_annotation_shapes_on_frame(
             }
             AnnotationShape::Text { at, text, .. } => {
                 let font_size = (style.font_size as f32 * scale).max(1.0);
-                let font = Font::ui(font_size).weight(FontWeight::SEMIBOLD);
+                let font = Font::ui(font_size);
                 let metrics = frame.metrics(font);
                 let x = map_x(at.x);
                 let baseline = map_y(at.y) + metrics.ascent;
                 let dir = Direction::of(text);
-                let halo = (style.text_halo_width as f32 * scale).max(0.75);
-                let white = Color::hex(0xFFFFFF);
-                // 8-direction outline halo matching white textHaloWidth around glyphs.
-                for (ox, oy) in [
-                    (-halo, 0.0),
-                    (halo, 0.0),
-                    (0.0, -halo),
-                    (0.0, halo),
-                    (-halo * 0.707, -halo * 0.707),
-                    (halo * 0.707, -halo * 0.707),
-                    (-halo * 0.707, halo * 0.707),
-                    (halo * 0.707, halo * 0.707),
-                ] {
-                    frame.text_line(font, (x + ox, baseline + oy), text, dir, white, clip);
-                }
                 frame.text_line(font, (x, baseline), text, dir, color, clip);
             }
         }
@@ -402,5 +386,30 @@ mod tests {
         // At rect border (10, 10) in crop = (20, 20) in image, pixel must be colored (reddish, not 240,240,240)
         let border_idx = (10 * 200 + 10) * 4;
         assert!(decoded[border_idx] > decoded[border_idx + 1]);
+
+        // Text on dark background must have no white halo pixels around glyphs.
+        let dark_frame = solid_frame(200, 100, [40, 40, 40, 255]);
+        let dark_doc = AnnotationDocument {
+            image: ImageSize::new(200.0, 100.0),
+            shapes: vec![AnnotationShape::Text {
+                id: "text-dark".into(),
+                at: ImagePoint::new(20.0, 20.0),
+                text: "Hello 中文".into(),
+            }],
+        };
+        let (_, _, dark_rgba) = export_annotated_rgba(
+            &dark_frame,
+            &dark_doc,
+            ImageRect::new(0.0, 0.0, 200.0, 100.0),
+            None,
+        )
+        .unwrap();
+        let any_white_halo = dark_rgba
+            .chunks_exact(4)
+            .any(|p| p[0] > 235 && p[1] > 235 && p[2] > 235);
+        assert!(
+            !any_white_halo,
+            "committed text must not render a white halo"
+        );
     }
 }

@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use cpui::{
-    ButtonVariant, Color, CursorIcon, Frame, Key, KeyCode, Rect, Shortcut, Sizing, Style, Ui,
+    ButtonVariant, Color, CursorIcon, Frame, Key, KeyCode, Rect, Shortcut, Sizing, Style, Theme, Ui,
 };
 use cpui_icons::IconName;
 
@@ -404,39 +404,58 @@ impl OverlayEditorState {
             });
         }
 
-        // 5. Inline text input (IME-aware)
+        // 5. Inline text input (IME-aware, WYSIWYG font size & annotation color)
         let mut discard_text = false;
         let mut submit_text = false;
         if let Some(draft) = self.text_draft.as_mut() {
             let anchor = image_to_view_point(draft.at, transform);
             let style = annotation_style(self.image_size);
-            let _font_px = (style.font_size * transform.scale) as f32;
-            let _ = _font_px;
-            ui.container(
-                Style::row()
-                    .absolute()
-                    .left(anchor.x as f32)
-                    .top(anchor.y as f32)
-                    .px(6)
-                    .py(3)
-                    .rounded(4)
-                    .bg(Color::hex(0xFFFFFF).alpha(0.92))
-                    .border(1.5, Color::hex(style.color_hex)),
-            )
-            .children(|ui| {
-                let input = ui
-                    .text_input(&mut draft.value)
-                    .placeholder(locale.text_placeholder())
-                    .unframed()
-                    .autofocus()
-                    .w(200)
-                    .response();
-                if input.submitted() {
-                    submit_text = true;
-                }
-                if input.secondary_clicked() || ui.key_pressed(Key::Escape) {
-                    discard_text = true;
-                }
+            let font_px = (style.font_size * transform.scale) as f32;
+            let text_scale = ui.theme().text_scale.max(0.5);
+            let input_theme = Theme {
+                foreground: Color::hex(style.color_hex),
+                muted_foreground: Color::hex(0x71717A),
+                accent: Color::hex(style.color_hex),
+                selection: Color::hex(style.color_hex).alpha(0.22),
+                ..Theme::light().with_font_size((font_px / text_scale).max(8.0))
+            };
+            let box_w = (font_px * 11.0).clamp(220.0, 480.0);
+            let pad_x = 6.0f32;
+            let pad_y = 3.0f32;
+            let border_w = 1.5f32;
+            let left = (anchor.x as f32 - pad_x - border_w).clamp(
+                4.0,
+                (self.stage_size.0 - box_w - pad_x * 2.0 - 8.0).max(4.0),
+            );
+            let top = (anchor.y as f32 - pad_y - border_w)
+                .clamp(4.0, (self.stage_size.1 - font_px * 1.5 - 8.0).max(4.0));
+            ui.with_theme(input_theme, |ui| {
+                ui.container(
+                    Style::row()
+                        .absolute()
+                        .left(left)
+                        .top(top)
+                        .px(pad_x)
+                        .py(pad_y)
+                        .rounded(4)
+                        .bg(Color::hex(0xFFFFFF).alpha(0.94))
+                        .border(border_w, Color::hex(style.color_hex)),
+                )
+                .children(|ui| {
+                    let input = ui
+                        .text_input(&mut draft.value)
+                        .placeholder(locale.text_placeholder())
+                        .unframed()
+                        .autofocus()
+                        .w(box_w)
+                        .response();
+                    if input.submitted() {
+                        submit_text = true;
+                    }
+                    if input.secondary_clicked() || ui.key_pressed(Key::Escape) {
+                        discard_text = true;
+                    }
+                });
             });
         }
         if submit_text {

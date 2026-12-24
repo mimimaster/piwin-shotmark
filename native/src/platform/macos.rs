@@ -18,9 +18,9 @@ use objc2::{
 use objc2_app_kit::{
     NSApplication, NSApplicationActivationOptions, NSApplicationActivationPolicy, NSEventMask,
     NSEventModifierFlags, NSEventType, NSFloatingWindowLevel, NSImage, NSMenu, NSMenuItem,
-    NSPasteboard, NSPasteboardTypePNG, NSPasteboardTypeTIFF, NSRunningApplication,
-    NSScreenSaverWindowLevel, NSStatusBar, NSStatusItem, NSVariableStatusItemLength, NSView,
-    NSWindow, NSWindowCollectionBehavior, NSWorkspace,
+    NSPasteboard, NSPasteboardTypePNG, NSPasteboardTypeTIFF, NSRunningApplication, NSStatusBar,
+    NSStatusItem, NSStatusWindowLevel, NSVariableStatusItemLength, NSView, NSWindow,
+    NSWindowCollectionBehavior, NSWorkspace,
 };
 use objc2_foundation::{NSData, NSSize, NSString};
 
@@ -299,7 +299,8 @@ pub fn configure_window(handle: RawWindowHandle, kind: PlatformWindowKind) -> Op
         let window: Retained<NSWindow> = view.window()?;
         match kind {
             PlatformWindowKind::Overlay => {
-                window.setLevel(NSScreenSaverWindowLevel);
+                // Above Menu Bar & Dock (25), below PopUpMenu / IME candidate windows (101+).
+                window.setLevel(NSStatusWindowLevel + 1);
                 window.setCollectionBehavior(
                     NSWindowCollectionBehavior::CanJoinAllSpaces
                         | NSWindowCollectionBehavior::FullScreenAuxiliary
