@@ -179,36 +179,47 @@ fn open_overlay_window(
         builder = builder.accept_first_mouse(true);
     }
     let window = builder.build()?;
-    match *bounds {
-        OverlayBounds::Logical {
-            x,
-            y,
-            width,
-            height,
-        } => {
-            window.set_position(tauri::LogicalPosition::new(x, y))?;
-            window.set_size(tauri::LogicalSize::new(width, height))?;
+    let configured: tauri::Result<()> = (|| {
+        match *bounds {
+            OverlayBounds::Logical {
+                x,
+                y,
+                width,
+                height,
+            } => {
+                window.set_position(tauri::LogicalPosition::new(x, y))?;
+                window.set_size(tauri::LogicalSize::new(width, height))?;
+            }
+            OverlayBounds::Physical {
+                x,
+                y,
+                width,
+                height,
+            } => {
+                window.set_position(tauri::PhysicalPosition::new(x, y))?;
+                window.set_size(tauri::PhysicalSize::new(width, height))?;
+            }
         }
-        OverlayBounds::Physical {
-            x,
-            y,
-            width,
-            height,
-        } => {
-            window.set_position(tauri::PhysicalPosition::new(x, y))?;
-            window.set_size(tauri::PhysicalSize::new(width, height))?;
+        // Closed by the OS or a crash: treat as cancel so the capture lock frees.
+        window.on_window_event(move |event| {
+            if matches!(event, WindowEvent::Destroyed) {
+                let _ = events.send(OverlayEvent::Reply(OverlayReply::Cancelled));
+            }
+        });
+        #[cfg(target_os = "macos")]
+        super::macos::lift_overlay_window(&window);
+        window.show()?;
+        window.set_focus()?;
+        Ok(())
+    })();
+    if let Err(error) = configured {
+        if let Err(destroy_error) = window.destroy() {
+            eprintln!(
+                "[piwin] screen capture overlay was not destroyed after setup failure: {destroy_error}"
+            );
         }
+        return Err(error);
     }
-    // Closed by the OS or a crash: treat as cancel so the capture lock frees.
-    window.on_window_event(move |event| {
-        if matches!(event, WindowEvent::Destroyed) {
-            let _ = events.send(OverlayEvent::Reply(OverlayReply::Cancelled));
-        }
-    });
-    #[cfg(target_os = "macos")]
-    super::macos::lift_overlay_window(&window);
-    window.show()?;
-    window.set_focus()?;
     Ok(window)
 }
 

@@ -1,0 +1,52 @@
+name: release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to build and attach Windows zip (e.g. v0.2.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  windows-zip:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: native
+
+      - name: Run native tests
+        run: cargo test --locked --manifest-path native/Cargo.toml --all-targets
+
+      - name: Build portable Windows zip
+        shell: pwsh
+        run: ./scripts/build-native-windows.ps1
+
+      - name: Upload Windows zip to GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $Tag = "${{ inputs.tag }}"
+          if (-not $Tag) {
+            $Tag = "${{ github.ref_name }}"
+          }
+          $Zip = Get-ChildItem "native\target\release\bundle\windows\Sniply_*_windows_x64.zip" | Select-Object -First 1
+          if (-not $Zip) { throw "Windows zip artifact not found" }
+
+          gh release view $Tag *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $Tag --title "$Tag" --generate-notes
+          }
+          gh release upload $Tag $Zip.FullName --clobber

@@ -154,6 +154,25 @@ pub(crate) fn screen_capture_open_system_settings() {
     }
 }
 
+#[cfg(target_os = "macos")]
+static PERMISSION_PROMPTED: AtomicBool = AtomicBool::new(false);
+
+#[cfg(target_os = "macos")]
+fn mark_permission_prompted(flag: &AtomicBool) -> bool {
+    !flag.swap(true, Ordering::SeqCst)
+}
+
+/// Requests the macOS Screen Recording prompt once per process, only after a
+/// user-triggered capture was denied. Never called during startup.
+#[cfg(target_os = "macos")]
+pub(crate) fn request_capture_authorization_once(app: &AppHandle) {
+    if mark_permission_prompted(&PERMISSION_PROMPTED) {
+        let _ = app.run_on_main_thread(|| {
+            let _ = screen_capture_request_authorization();
+        });
+    }
+}
+
 /// macOS applies a new Screen Recording grant only after relaunch.
 #[tauri::command]
 pub(crate) fn screen_capture_restart_app(app: AppHandle) {
@@ -231,6 +250,15 @@ fn capture_temp_path() -> PathBuf {
     ))
 }
 
+#[cfg_attr(target_os = "windows", allow(dead_code))]
+fn remove_capture_temp_file(path: &Path) {
+    if let Err(error) = std::fs::remove_file(path) {
+        if error.kind() != std::io::ErrorKind::NotFound {
+            eprintln!("[shotmark] screen capture temp file not removed: {error}");
+        }
+    }
+}
+
 /// The capture tool writes no file when the user cancels, so presence of a
 /// non-empty file is the success signal (exit codes are not relied on).
 /// The temp file is always removed.
@@ -239,11 +267,12 @@ fn collect_capture_file(path: &Path) -> std::io::Result<Option<Vec<u8>>> {
     let bytes = match std::fs::read(path) {
         Ok(bytes) => bytes,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(error) => return Err(error),
+        Err(error) => {
+            remove_capture_temp_file(path);
+            return Err(error);
+        }
     };
-    if let Err(error) = std::fs::remove_file(path) {
-        eprintln!("[shotmark] screen capture temp file not removed: {error}");
-    }
+    remove_capture_temp_file(path);
     Ok(if bytes.is_empty() { None } else { Some(bytes) })
 }
 
@@ -308,6 +337,14 @@ mod tests {
     fn rejects_non_png_bytes() {
         assert_eq!(png_dimensions(b"not a png at all, definitely not"), None);
         assert_eq!(png_dimensions(&png_header(0, 20)), None);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn permission_prompt_gate_is_once_per_process() {
+        let prompted = AtomicBool::new(false);
+        assert!(mark_permission_prompted(&prompted));
+        assert!(!mark_permission_prompted(&prompted));
     }
 
     #[test]

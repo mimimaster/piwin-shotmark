@@ -42,12 +42,22 @@ impl PinStore {
             .unwrap_or(0)
     }
 
+    #[cfg(test)]
     fn oldest_label(&self) -> Option<String> {
         self.inner
             .lock()
             .ok()?
             .order
             .front()
+            .cloned()
+    }
+
+    fn oldest_label_except(&self, excluded: &str) -> Option<String> {
+        let inner = self.inner.lock().ok()?;
+        inner
+            .order
+            .iter()
+            .find(|label| label.as_str() != excluded)
             .cloned()
     }
 
@@ -96,7 +106,7 @@ pub(crate) fn is_pin_window_label(label: &str) -> bool {
     label.starts_with(PIN_LABEL_PREFIX)
 }
 
-/// Open a pin showing `png`. Evicts the oldest pin when the cap is reached.
+/// Open a pin showing `png`. Evicts the oldest pin only after the new one is shown.
 pub(super) fn open_pin_window(
     app: &AppHandle,
     state: &ScreenCaptureState,
@@ -105,36 +115,55 @@ pub(super) fn open_pin_window(
     let Some((width, height)) = png_dimensions(&png) else {
         return Err(ERROR_FAILED.to_string());
     };
-    if state.pins.len() >= MAX_PIN_WINDOWS {
-        if let Some(oldest) = state.pins.oldest_label() {
-            if let Some(window) = app.get_webview_window(&oldest) {
-                let _ = window.destroy();
-            }
-            state.pins.remove(&oldest);
-        }
-    }
     let label = state.pins.allocate_label();
     state.pins.put(label.clone(), png);
-    match build_pin_window(app, &label, width, height) {
-        Ok(window) => {
-            let app_for_event = app.clone();
-            let label_for_event = label.clone();
-            window.on_window_event(move |event| {
-                if matches!(event, WindowEvent::Destroyed) {
-                    if let Some(capture) = app_for_event.try_state::<ScreenCaptureState>() {
-                        capture.pins.remove(&label_for_event);
-                    }
-                }
-            });
-            window.show().map_err(|error| error.to_string())?;
-            let _ = window.set_focus();
-            Ok(())
-        }
+    let window = match build_pin_window(app, &label, width, height) {
+        Ok(window) => window,
         Err(error) => {
             state.pins.remove(&label);
-            Err(error)
+            return Err(error);
         }
+    };
+    let app_for_event = app.clone();
+    let label_for_event = label.clone();
+    window.on_window_event(move |event| {
+        if matches!(event, WindowEvent::Destroyed) {
+            if let Some(capture) = app_for_event.try_state::<ScreenCaptureState>() {
+                capture.pins.remove(&label_for_event);
+            }
+        }
+    });
+    if let Err(error) = window.show() {
+        if let Err(destroy_error) = window.destroy() {
+            eprintln!(
+                "[shotmark] screenshot pin was not destroyed after show failure: {destroy_error}"
+            );
+        }
+        state.pins.remove(&label);
+        return Err(error.to_string());
     }
+    let _ = window.set_focus();
+
+    while state.pins.len() > MAX_PIN_WINDOWS {
+        let Some(oldest) = state.pins.oldest_label_except(&label) else {
+            break;
+        };
+        if let Some(old_window) = app.get_webview_window(&oldest) {
+            if let Err(error) = old_window.destroy() {
+                if let Err(destroy_error) = window.destroy() {
+                    eprintln!(
+                        "[shotmark] screenshot pin rollback was not destroyed: {destroy_error}"
+                    );
+                }
+                state.pins.remove(&label);
+                return Err(format!(
+                    "oldest screenshot pin could not be closed: {error}"
+                ));
+            }
+        }
+        state.pins.remove(&oldest);
+    }
+    Ok(())
 }
 
 fn build_pin_window(
@@ -170,14 +199,25 @@ fn build_pin_window(
         builder = builder.accept_first_mouse(true);
     }
     let window = builder.build().map_err(|error| error.to_string())?;
-    window
-        .set_size(tauri::PhysicalSize::new(width, height))
-        .map_err(|error| error.to_string())?;
-    window
-        .set_position(tauri::PhysicalPosition::new(x, y))
-        .map_err(|error| error.to_string())?;
-    let _ = window.set_always_on_top(true);
-    let _ = window.set_visible_on_all_workspaces(true);
+    let configured: Result<(), String> = (|| {
+        window
+            .set_size(tauri::PhysicalSize::new(width, height))
+            .map_err(|error| error.to_string())?;
+        window
+            .set_position(tauri::PhysicalPosition::new(x, y))
+            .map_err(|error| error.to_string())?;
+        let _ = window.set_always_on_top(true);
+        let _ = window.set_visible_on_all_workspaces(true);
+        Ok(())
+    })();
+    if let Err(error) = configured {
+        if let Err(destroy_error) = window.destroy() {
+            eprintln!(
+                "[shotmark] screenshot pin was not destroyed after setup failure: {destroy_error}"
+            );
+        }
+        return Err(error);
+    }
     Ok(window)
 }
 
@@ -323,6 +363,34 @@ mod tests {
         store.remove(&first);
         assert_eq!(store.oldest_label(), Some(second));
         assert_eq!(store.len(), 1);
+    }
+
+    #[test]
+    fn failed_pin_candidate_is_rolled_back_without_touching_existing() {
+        let store = PinStore::default();
+        let existing = store.allocate_label();
+        let candidate = store.allocate_label();
+        store.put(existing.clone(), vec![1]);
+        store.put(candidate.clone(), vec![2]);
+        store.remove(&candidate);
+        assert_eq!(store.len(), 1);
+        assert_eq!(store.oldest_label(), Some(existing));
+        assert_eq!(store.get(&candidate), None);
+    }
+
+    #[test]
+    fn eviction_uses_oldest_pin_other_than_new() {
+        let store = PinStore::default();
+        let first = store.allocate_label();
+        let second = store.allocate_label();
+        let newest = store.allocate_label();
+        store.put(first.clone(), vec![1]);
+        store.put(second.clone(), vec![2]);
+        store.put(newest.clone(), vec![3]);
+        assert_eq!(store.oldest_label_except(&newest), Some(first.clone()));
+        store.remove(&first);
+        assert_eq!(store.oldest_label_except(&newest), Some(second));
+        assert_eq!(store.len(), 2);
     }
 
     #[test]

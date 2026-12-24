@@ -1,111 +1,105 @@
-# piwin-shotmark
+<p align="center">
+  <img src="native/assets/icon.png" width="96" alt="Sniply icon" />
+</p>
+
+# Sniply
 
 [![ci](https://github.com/mimimaster/piwin-shotmark/actions/workflows/ci.yml/badge.svg)](https://github.com/mimimaster/piwin-shotmark/actions/workflows/ci.yml)
 
-A QQ-style screenshot tool for the desktop. Press the shortcut, the screen
-freezes, drag out a region, annotate it in place, and the finished PNG is on
-your clipboard.
+轻量、极速的 QQ 风格桌面截图与标注工具（基于 **Rust + CPUI** 原生重构）。按下快捷键即刻冻结屏幕、拖拽框选、就地标注，完成后直接写入系统剪贴板或贴图置顶到桌面。
 
-Tray-resident: no main window, no account, no network calls.
+纯本地运行、系统托盘常驻：无主窗口、无账号体系、无任何联网请求。
 
-- **macOS / Windows**: the app takes the shot itself and draws its own overlay
-  (region select → toolbar next to the selection → ✓ / Enter / double-click to
-  finish). Annotations: rectangle, ellipse, arrow, pen, mosaic, text, undo/redo,
-  crop, pin.
-- **Linux**: `xdg-desktop-portal` owns the region picker; the result goes to the
-  clipboard through `wl-copy` (Wayland) or `xclip` (X11).
+---
 
-## Status
+## 核心特性
 
-| Platform | Capture | Overlay + annotate | Clipboard | Verified here |
-|---|---|---|---|---|
-| macOS 13+ | `screencapture -x -R` | yes | `NSPasteboard` (PNG + TIFF) | signed, notarized, stapled dmg passes Gatekeeper; `cargo test` green — **screen capture needs the Screen Recording grant** |
-| Windows 10+ | GDI `BitBlt` | yes | `CF_DIB` + registered `"PNG"` | builds and passes all 17 tests on `windows-latest`; **no desktop smoke test** |
-| Linux | portal / `grim` / `gnome-screenshot` | system picker (no in-app annotate yet) | `wl-copy` / `xclip` | builds and passes all 17 tests on `ubuntu-22.04`; **no desktop smoke test** |
+- **原生高性能**：Rust + CPUI 直接渲染，极低内存占用，支持 Retina / 高 DPI 显示器。
+- **即拿即用标注**：矩形、椭圆、箭头、画笔、马赛克、文字输入、撤销/重做（`⌘Z` / `Ctrl+Z`）。
+- **屏幕贴图（Pin）**：可将截取并标注后的图片以悬浮置顶窗口留在屏幕上，方便对照查看。
+- **系统剪贴板导出**：直接输出高清 PNG / 位图（macOS 使用 `NSPasteboard`，Windows 写入 `CF_DIB` + `"PNG"` 格式）。
 
-CI compiles and unit-tests every platform. What is still missing on Windows and
-Linux is a human at a desktop: no one has pressed the shortcut there yet. See
-`docs/platform-support.md`.
+---
 
-## Install
+## 安装与下载
 
-macOS (Apple Silicon): download the dmg from
-[Releases](https://github.com/mimimaster/piwin-shotmark/releases). The app is
-signed with a Developer ID and notarized, so Gatekeeper opens it without the
-right-click dance.
+前往 [GitHub Releases](https://github.com/mimimaster/piwin-shotmark/releases) 下载对应平台包：
 
-Other platforms, or building yourself (requires Rust **1.90+**, the highest
-`rust-version` among current dependencies; Node.js for the frontend):
+### macOS（Apple Silicon）
+1. 下载 `Sniply_<版本>_arm64.dmg`。
+2. 双击挂载后，将 **Sniply.app** 拖入 **Applications（应用程序）**。
+3. 首次启动截图时，根据系统弹窗引导，前往 **系统设置 → 隐私与安全性 → 屏幕录制** 开启 **Sniply** 权限，然后重新触发截图即可。
 
+### Windows（x64 绿色免安装版）
+1. 下载 `Sniply_<版本>_windows_x64.zip`。
+2. 右键解压到任意目录（例如 `D:\Tools\Sniply\`）。
+3. 双击 `Sniply.exe` 运行（程序会在右下角系统托盘常驻，无主窗口）。
+
+> 💡 Windows 版为绿色便携压缩包，无需安装器，不用时直接退出托盘并删除目录即可。
+
+---
+
+## 使用方法
+
+| 操作 | macOS | Windows / Linux |
+|---|---|---|
+| **全局截图快捷键** | `⇧⌘A` | `Ctrl+Shift+A` |
+| **撤销标注** | `⌘Z` | `Ctrl+Z` |
+| **重做标注** | `⇧⌘Z` | `Ctrl+Shift+Z` / `Ctrl+Y` |
+| **完成并复制到剪贴板** | `Enter` / 双击选区 / 点击「复制到剪贴板 ↵」 | `Enter` / 双击选区 / 点击「复制到剪贴板 ↵」 |
+| **取消 / 退出截图** | `Esc` 或右键点击 | `Esc` 或右键点击 |
+
+### 托盘交互
+- **左键单击托盘图标**：立即开始截图。
+- **右键单击托盘图标**：打开菜单，可选择 **截图**、**屏幕录制设置…**（仅 macOS）或 **退出**。
+
+### 截图与贴图技巧
+1. **框选区域**：按住左键拖动即可框选；如果只想截整个屏幕，直接**左键单击**一下画面即可全选当前显示器。
+2. **返回重选**：已框选或正在标注时点击**鼠标右键**，会按「取消文字输入 → 退回重选 → 退出截图」逐步回退。
+3. **贴到屏幕**：在工具栏点击 **贴到屏幕**，当前截图会变为独立无边框置顶窗口，可随时拖拽摆放位置，按 `Esc` 关闭贴图。
+4. **界面语言**：默认简体中文，可通过环境变量 `SNIPLY_LOCALE=en` 切换英文。
+
+---
+
+## 从源码构建与打包
+
+需要 **Rust 1.90+**。
+
+### 运行格式化与测试
 ```bash
-npm install
-npm run app:build     # produces a .app / .msi / .AppImage under src-tauri/target/release/bundle
+cargo fmt --manifest-path native/Cargo.toml --all -- --check
+cargo test --locked --manifest-path native/Cargo.toml --all-targets
+cargo clippy --locked --manifest-path native/Cargo.toml --all-targets -- -D warnings
 ```
 
-### Linux build dependencies
-
-Debian/Ubuntu (same set CI installs, plus the runtime clipboard tool):
-
+### 打包 macOS `.app` 与 `.dmg`
 ```bash
-sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libappindicator3-dev \
-  librsvg2-dev patchelf libdbus-1-dev libxdo-dev xclip
+./scripts/build-native-macos.sh
+# 产物位置: native/target/release/bundle/dmg/Sniply_<版本>_arm64.dmg
 ```
 
-Runtime notes:
-
-- Capture goes through `xdg-desktop-portal` when available. On pure X11 without
-  a portal, install at least one region tool: `maim` or `scrot` (also supported:
-  `grim` + `slurp`, `gnome-screenshot`, `spectacle`).
-- Clipboard: `xclip` on X11, `wl-clipboard` (`wl-copy`) on Wayland.
-- Linux has no in-app post-capture annotation editor yet; the shot goes straight
-  to the clipboard.
-
-## Use
-
-| | Shortcut |
-|---|---|
-| macOS | `⇧⌘A` |
-| Windows / Linux | `Ctrl+Shift+A` |
-
-The tray icon does the same thing: left click captures, the menu has **截图** and
-**退出**.
-
-While capturing: drag to select (a single click takes the whole monitor),
-right-click goes back to selecting, `Esc` cancels, the pin button keeps the shot
-as a floating window.
-
-## macOS permission
-
-System Settings → Privacy & Security → **Screen Recording** → enable
-`piwin-shotmark`, then relaunch. Without the grant the app reports
-`SCREEN_CAPTURE_DENIED` instead of producing a wallpaper-only image.
-
-## Development
-
-```bash
-npm install
-npm run app:dev        # vite + tauri dev
-cargo test --manifest-path src-tauri/Cargo.toml
-npm run build          # typecheck + frontend bundle
+### 打包 Windows 便携 `.zip`（PowerShell）
+```powershell
+.\scripts\build-native-windows.ps1
+# 产物位置: native\target\release\bundle\windows\Sniply_<版本>_windows_x64.zip
 ```
 
-Layout:
+## 目录说明
 
 ```
-src-tauri/src/screen_capture/   capture backends, overlay window, pin windows
-src/screen-capture/             React overlay editor (pure TS geometry + gesture)
-src/lib/                        locale, shortcut display, Mantine wrappers
+native/
+  assets/               应用图标资源 (icon.png / icon.icns / icon.ico)
+  src/
+    app/                会话状态机、诊断与本地化
+    editor/             标注历史与几何模型
+    platform/           macOS (ScreenCaptureKit) / Windows (BitBlt) / Linux 后端
+    render/             位图导出与马赛克渲染
+    ui/                 CPUI 选区遮罩、工具栏与贴图窗口
+scripts/
+  build-native-macos.sh     macOS 原生打包脚本
+  build-native-windows.ps1  Windows 便携 zip 打包脚本
 ```
-
-`src/screen-capture/annotation-model.ts` has no imports: it is the annotation
-history and geometry model on its own.
-
-## Relation to piwin
-
-Extracted from the piwin desktop shell's built-in screenshot feature. The code
-here carries no piwin dependency: no host service, no `@piwin/*` packages, no
-account. Behaviour changes land here first only if piwin adopts them back.
 
 ## License
 
-MITNC-1.0 (MIT + NO CLAUDE License). See `LICENSE`.
+MITNC-1.0 (MIT + NO CLAUDE License). See [LICENSE](LICENSE).

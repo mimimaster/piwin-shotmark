@@ -35,6 +35,9 @@ export function ScreenCaptureOverlayApp({
     bridge
       .image()
       .then(async (bytes) => {
+        if (!active) {
+          return;
+        }
         url = URL.createObjectURL(new Blob([bytes.slice()], { type: 'image/png' }));
         // `load`, not `decode()` or animation frames: both can stall in a
         // window macOS has not composited yet.
@@ -44,6 +47,9 @@ export function ScreenCaptureOverlayApp({
         }
       })
       .catch((error: unknown) => {
+        if (!active) {
+          return;
+        }
         reportBridgeError('image load')(error);
         bridge.cancel().catch(reportBridgeError('cancel'));
       });

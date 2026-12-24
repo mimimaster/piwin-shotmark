@@ -28,12 +28,18 @@ export function ScreenshotPinApp({
     bridge
       .image()
       .then((bytes) => {
+        if (!active) {
+          return;
+        }
         objectUrl = URL.createObjectURL(new Blob([bytes.slice()], { type: 'image/png' }));
         if (active) {
           setUrl(objectUrl);
         }
       })
       .catch((error: unknown) => {
+        if (!active) {
+          return;
+        }
         reportPinError('image load')(error);
         bridge.close().catch(reportPinError('close'));
       });

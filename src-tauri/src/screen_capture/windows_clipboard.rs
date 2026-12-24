@@ -3,14 +3,53 @@
 //! prefer because it keeps the exact pixels.
 
 use windows::core::w;
-use windows::Win32::Foundation::{GlobalFree, HANDLE, HGLOBAL};
+use windows::Win32::Foundation::{GlobalFree, HANDLE, HGLOBAL, HWND};
 use windows::Win32::System::DataExchange::{
     CloseClipboard, EmptyClipboard, OpenClipboard, RegisterClipboardFormatW, SetClipboardData,
 };
 use windows::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalUnlock, GMEM_MOVEABLE};
 use windows::Win32::System::Ole::CF_DIB;
+use windows::Win32::UI::WindowsAndMessaging::{
+    CreateWindowExW, DestroyWindow, HWND_MESSAGE, WINDOW_EX_STYLE, WINDOW_STYLE,
+};
 
 use super::raster::png_to_dib;
+
+/// Message-only owner for OpenClipboard/EmptyClipboard. Windows requires a
+/// non-NULL owner when SetClipboardData is called after EmptyClipboard.
+struct ClipboardOwner(HWND);
+
+impl ClipboardOwner {
+    fn create() -> Result<Self, String> {
+        // SAFETY: a message-only STATIC window is created on this thread and
+        // destroyed by the guard; no visible UI is shown.
+        let hwnd = unsafe {
+            CreateWindowExW(
+                WINDOW_EX_STYLE::default(),
+                w!("STATIC"),
+                w!(""),
+                WINDOW_STYLE::default(),
+                0,
+                0,
+                0,
+                0,
+                Some(HWND_MESSAGE),
+                None,
+                None,
+                None,
+            )
+        }
+        .map_err(|error| format!("clipboard owner window failed: {error}"))?;
+        Ok(Self(hwnd))
+    }
+}
+
+impl Drop for ClipboardOwner {
+    fn drop(&mut self) {
+        // SAFETY: this guard owns the HWND created above on this thread.
+        let _ = unsafe { DestroyWindow(self.0) };
+    }
+}
 
 /// Closes the clipboard on every path once it is open.
 struct OpenedClipboard;
@@ -24,9 +63,11 @@ impl Drop for OpenedClipboard {
 
 pub(crate) fn copy_png_to_clipboard(png: &[u8]) -> Result<(), String> {
     let dib = png_to_dib(png)?;
+    let owner = ClipboardOwner::create()?;
     // SAFETY: clipboard calls run between a successful open and the guard's close.
+    // `_opened` is declared after `owner`, so CloseClipboard runs before DestroyWindow.
     unsafe {
-        OpenClipboard(None).map_err(|error| format!("OpenClipboard failed: {error}"))?;
+        OpenClipboard(Some(owner.0)).map_err(|error| format!("OpenClipboard failed: {error}"))?;
         let _opened = OpenedClipboard;
         EmptyClipboard().map_err(|error| format!("EmptyClipboard failed: {error}"))?;
         set_clipboard_bytes(u32::from(CF_DIB.0), &dib)?;

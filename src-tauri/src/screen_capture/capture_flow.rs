@@ -126,7 +126,13 @@ fn finish_overlay_capture(png: &[u8]) -> ScreenCaptureOutcome {
 #[cfg(target_os = "macos")]
 fn capture_monitor() -> Result<overlay::MonitorShot, CaptureError> {
     let output = capture_temp_path();
-    let bounds = macos::capture_display_under_cursor(&output).map_err(CaptureError::Failed)?;
+    let bounds = match macos::capture_display_under_cursor(&output) {
+        Ok(bounds) => bounds,
+        Err(error) => {
+            super::remove_capture_temp_file(&output);
+            return Err(CaptureError::Failed(error));
+        }
+    };
     match collect_capture_file(&output) {
         Ok(Some(png)) => Ok(overlay::MonitorShot { png, bounds }),
         Ok(None) => Err(CaptureError::Failed(
@@ -204,11 +210,31 @@ fn run_system_picker_capture(output: &Path) -> Result<Option<Vec<u8>>, CaptureEr
     }
 }
 
+#[cfg(any(target_os = "linux", all(test, unix)))]
+fn write_png_to_child(
+    mut child: std::process::Child,
+    program: &str,
+    png: &[u8],
+) -> Result<(), String> {
+    use std::io::Write;
+
+    let write_result = match child.stdin.take() {
+        Some(mut stdin) => stdin.write_all(png).map_err(|error| error.to_string()),
+        None => Err(format!("{program} produced no stdin")),
+    };
+    let wait_result = child.wait().map_err(|error| error.to_string());
+    write_result?;
+    let status = wait_result?;
+    if !status.success() {
+        return Err(format!("{program} exited with {status}"));
+    }
+    Ok(())
+}
+
 /// Linux has no clipboard API in-tree, so hand the PNG to the session tool that
 /// owns the clipboard: wl-copy on Wayland, xclip on X11.
 #[cfg(target_os = "linux")]
 fn copy_png_linux(png: &[u8]) -> Result<(), String> {
-    use std::io::Write;
     use std::process::{Command, Stdio};
 
     let wayland = std::env::var_os("WAYLAND_DISPLAY").is_some();
@@ -220,19 +246,42 @@ fn copy_png_linux(png: &[u8]) -> Result<(), String> {
             &["-selection", "clipboard", "-t", "image/png", "-i"],
         )
     };
-    let mut child = Command::new(program)
+    let child = Command::new(program)
         .args(args)
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
         .map_err(|error| format!("{program} unavailable: {error}"))?;
-    child
-        .stdin
-        .as_mut()
-        .ok_or_else(|| format!("{program} produced no stdin"))?
-        .write_all(png)
-        .map_err(|error| error.to_string())?;
-    child.wait().map_err(|error| error.to_string())?;
-    Ok(())
+    write_png_to_child(child, program, png)
+}
+
+#[cfg(all(test, unix))]
+mod clipboard_process_tests {
+    use super::write_png_to_child;
+    use std::process::{Command, Stdio};
+
+    fn spawn_shell(script: &str) -> std::process::Child {
+        Command::new("/bin/sh")
+            .args(["-c", script])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("spawn test child")
+    }
+
+    #[test]
+    fn accepts_successful_clipboard_writer() {
+        let child = spawn_shell("cat >/dev/null; exit 0");
+        assert!(write_png_to_child(child, "fake-copy", b"png").is_ok());
+    }
+
+    #[test]
+    fn rejects_nonzero_clipboard_writer() {
+        let child = spawn_shell("cat >/dev/null; exit 7");
+        let error = write_png_to_child(child, "fake-copy", b"png").unwrap_err();
+        assert!(error.contains("fake-copy"));
+        assert!(error.contains('7'));
+    }
 }

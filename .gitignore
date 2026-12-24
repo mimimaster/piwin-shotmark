@@ -1,6 +1,7 @@
 node_modules/
 dist/
 src-tauri/target/
+native/target/
 .DS_Store
 *.log
 .env
