@@ -106,9 +106,8 @@ scripts/
 ## AI手搓，暂未宣传，有缘自行提BUG
 
 ## 友情链接
-使用了 https://github.com/DEEIX-AI/cpui 
-十分适合本场景
 https://linux.do/latest
+使用了十分适合本场景的渲染框架：https://github.com/DEEIX-AI/cpui
 ## License
 
 MITNC-1.0 (MIT + NO CLAUDE License). See [LICENSE](LICENSE).
