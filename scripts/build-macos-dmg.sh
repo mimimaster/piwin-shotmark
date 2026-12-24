@@ -20,8 +20,8 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 VERSION="$(node -pe "require('$ROOT/package.json').version")"
-APP="$ROOT/src-tauri/target/release/bundle/macos/piwin-shotmark.app"
-OUT="$ROOT/src-tauri/target/release/bundle/dmg/piwin-shotmark_${VERSION}_$(uname -m).dmg"
+APP="$ROOT/src-tauri/target/release/bundle/macos/Sniply.app"
+OUT="$ROOT/src-tauri/target/release/bundle/dmg/Sniply_${VERSION}_$(uname -m).dmg"
 STAGE="$(mktemp -d)"
 
 [[ -d "$APP" ]] || { echo "missing $APP; run: npm run tauri build -- --bundles app" >&2; exit 1; }
@@ -30,7 +30,7 @@ cp -R "$APP" "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
 mkdir -p "$(dirname "$OUT")"
 rm -f "$OUT"
-hdiutil create -volname "piwin-shotmark" -srcfolder "$STAGE" -ov -format UDZO "$OUT" -quiet
+hdiutil create -volname "Sniply" -srcfolder "$STAGE" -ov -format UDZO "$OUT" -quiet
 rm -rf "$STAGE"
 
 codesign --force --sign "$APPLE_SIGNING_IDENTITY" --timestamp "$OUT"

@@ -6,8 +6,8 @@ authors = ["piwin"]
 edition = "2021"
 rust-version = "1.90"
 license-file = "../LICENSE"
-repository = "https://github.com/mimimaster/piwin-shotmark"
-homepage = "https://github.com/mimimaster/piwin-shotmark"
+repository = "https://github.com/mimimaster/sniply"
+homepage = "https://github.com/mimimaster/sniply"
 readme = "../README.md"
 
 [lib]

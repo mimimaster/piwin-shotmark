@@ -1,7 +1,7 @@
 {
-  "name": "piwin-shotmark",
+  "name": "sniply",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "QQ-style screenshot tool for macOS, Windows and Linux",
   "license": "SEE LICENSE IN LICENSE",
   "type": "module",

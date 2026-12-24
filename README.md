@@ -4,7 +4,7 @@
 
 # Sniply
 
-[![ci](https://github.com/mimimaster/piwin-shotmark/actions/workflows/ci.yml/badge.svg)](https://github.com/mimimaster/piwin-shotmark/actions/workflows/ci.yml)
+[![ci](https://github.com/mimimaster/sniply/actions/workflows/ci.yml/badge.svg)](https://github.com/mimimaster/sniply/actions/workflows/ci.yml)
 
 轻量、极速的 QQ 风格桌面截图与标注工具（基于 **Rust + CPUI** 原生重构）。按下快捷键即刻冻结屏幕、拖拽框选、就地标注，完成后直接写入系统剪贴板或贴图置顶到桌面。
 
@@ -23,7 +23,7 @@
 
 ## 安装与下载
 
-前往 [GitHub Releases](https://github.com/mimimaster/piwin-shotmark/releases) 下载对应平台包：
+前往 [GitHub Releases](https://github.com/mimimaster/sniply/releases) 下载对应平台包：
 
 ### macOS（Apple Silicon）
 1. 下载 `Sniply_<版本>_arm64.dmg`。
